@@ -42,9 +42,9 @@ public class GuardianAI extends AIController {
         }
         lastHealth = unit.health;
 
-        // 4. Проверка актуальности цели (жива ли и не убежала ли дальше 35 блоков от Левиафана)
+        // 4. Проверка актуальности цели (существует ли в мире и не убежала ли дальше 35 блоков)
         if (aggressor != null) {
-            if (!aggressor.isValid() || !leader.within(aggressor, 35f * 8f)) {
+            if (!aggressor.isAdded() || !leader.within(aggressor, 35f * 8f)) {
                 aggressor = null;
             }
         }
