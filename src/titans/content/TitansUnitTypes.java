@@ -74,7 +74,7 @@ public class TitansUnitTypes {
                 recoil = 5f;
                 shake = 3f;
                 ejectEffect = Fx.casing4;
-                shootSound = Sounds.missileLarge;
+                shootSound = Sounds.shootAlpha;
 
                 bullet = new BulletType(0f, 0f) {{
                     shootEffect = Fx.shootBig;
