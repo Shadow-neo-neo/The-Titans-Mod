@@ -19,6 +19,11 @@ import mindustry.type.Weapon;
 import mindustry.type.unit.MissileUnitType;
 import mindustry.world.Tile;
 import mindustry.world.blocks.environment.StaticWall;
+import mindustry.ai.UnitStance;
+import mindustry.content.Planets;
+import mindustry.entities.bullet.ShrapnelBulletType;
+import mindustry.gen.LegsUnit;
+
 
 public class TitansUnitTypes {
     public static UnitType monarch, rift;
@@ -162,7 +167,7 @@ public class TitansUnitTypes {
 
 
         // --- ДОБАВИТЬ ВНУТРЬ МЕТОДА load() ---
-        teleportStance = new UnitStance("rift-teleport", "commandRally", null) {{
+        teleportStance = new UnitStance("rift-teleport", "commandRally") {{
             localizedName = "Телепортация";
         }};
         
@@ -218,19 +223,14 @@ public class TitansUnitTypes {
                     shootEffect = Fx.sparkShoot;
                     smokeEffect = Fx.sparkShoot;
                 }};
+            }
+
+            @Override
+            public void load() {
+                super.load();
+                region = Core.atlas.find("toxopid-cannon");
             }});
-        }
-        
-        @Override
-        public void load() {
-            super.load();
-            // Временные текстуры Токсопида из атласа v8
-            region = Core.atlas.find("toxopid");
-            legRegion = Core.atlas.find("toxopid-leg");
-            legBaseRegion = Core.atlas.find("toxopid-leg-base");
-            jointRegion = Core.atlas.find("toxopid-joint");
-            footRegion = Core.atlas.find("toxopid-foot");
-        }
+
         
         @Override
         public void update(Unit unit) {
