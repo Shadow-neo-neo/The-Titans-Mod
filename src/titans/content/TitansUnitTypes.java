@@ -7,6 +7,7 @@ import arc.struct.ObjectFloatMap;
 import arc.util.Time;
 import mindustry.Vars;
 import mindustry.ai.UnitStance;
+import mindustry.ai.types.CommandAI;
 import mindustry.content.Blocks;
 import mindustry.content.Fx;
 import mindustry.content.Planets;
@@ -159,10 +160,15 @@ public class TitansUnitTypes {
             }
         }};
 
-        teleportStance = new UnitStance("rift-teleport", "commandRally") {{
-            localizedName = "Телепортация";
-        }};
+        // Стойка телепортации для Разлома (3 аргумента: имя, иконка, KeyBind)
+        teleportStance = new UnitStance("rift-teleport", "commandRally", null) {
+            @Override
+            public String localized() {
+                return "Телепортация";
+            }
+        };
 
+        // Суперюнит 2: Разлом
         rift = new UnitType("rift") {{
             localizedName = "Разлом";
             description = "Пространственный титан. Способен мгновенно перемещаться в указанную точку и продавливает грунт до грунтовых вод при долгом стоянии.";
@@ -240,15 +246,17 @@ public class TitansUnitTypes {
                 return;
             }
 
+            // Откат телепортации (8 сек = 480 тиков)
             float cd = tpCooldowns.get(unit, 0f);
             if (cd > 0f) {
                 tpCooldowns.put(unit, Math.max(0f, cd - Time.delta));
             }
 
-            if (unit.isCommand() && unit.command().stance == teleportStance) {
-                if (unit.command().targetPos != null) {
-                    float tx = unit.command().targetPos.x;
-                    float ty = unit.command().targetPos.y;
+            // Механика телепортации через CommandAI и стойку командования
+            if (unit.controller() instanceof CommandAI ai && ai.hasStance(teleportStance)) {
+                if (ai.targetPos != null) {
+                    float tx = ai.targetPos.x;
+                    float ty = ai.targetPos.y;
                     float maxRange = 28f * Vars.tilesize;
 
                     if (cd <= 0f && unit.within(tx, ty, maxRange)) {
@@ -263,11 +271,12 @@ public class TitansUnitTypes {
                             tpCooldowns.put(unit, 480f);
                         }
                     }
-                    unit.command().targetPos = null;
-                    unit.command().stance = null;
+                    ai.targetPos = null;
+                    ai.disableStance(teleportStance);
                 }
             }
 
+            // Продавливание грунта в воду (область 3x3 за 10 сек = 600 тиков)
             Tile centerTile = unit.tileOn();
             if (unit.vel.len() < 0.05f && centerTile != null && !centerTile.floor().isLiquid) {
                 float sinkTime = sinkTimers.get(unit, 0f) + Time.delta;
