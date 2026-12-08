@@ -17,7 +17,6 @@ public class GuardianUnit {
 
             constructor = UnitEntity::create;
             aiController = GuardianAI::new;
-            defaultController = GuardianAI::new;
 
             // Запрещаем игроку напрямую отдавать приказы Стражам и вселяться в них
             playerControllable = false;
