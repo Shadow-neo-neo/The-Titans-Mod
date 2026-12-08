@@ -4,6 +4,7 @@ import arc.Core;
 import arc.graphics.Color;
 import arc.math.Angles;
 import arc.struct.ObjectFloatMap;
+import arc.struct.Seq;
 import arc.util.Time;
 import mindustry.Vars;
 import mindustry.ai.UnitStance;
@@ -160,13 +161,10 @@ public class TitansUnitTypes {
             }
         }};
 
-        // Стойка телепортации для Разлома (3 аргумента: имя, иконка, KeyBind)
-        teleportStance = new UnitStance("rift-teleport", "commandRally", null) {
-            @Override
-            public String localized() {
-                return "Телепортация";
-            }
-        };
+        // Стойка телепортации для Разлома с временной текстурой "ohno"
+        teleportStance = new UnitStance("rift-teleport", "ohno", null) {{
+            localizedName = "Телепортация";
+        }};
 
         // Суперюнит 2: Разлом
         rift = new UnitType("rift") {{
@@ -193,8 +191,6 @@ public class TitansUnitTypes {
             legBaseOffset = 19f;
             legStraightness = 0.4f;
             baseLegStraightness = 0.5f;
-
-            stances.add(teleportStance);
 
             weapons.add(new Weapon("rift-cannon") {{
                 x = 12f;
@@ -227,6 +223,14 @@ public class TitansUnitTypes {
         }
 
         @Override
+        public void init() {
+            // Сначала инициализируем стандартные режимы (красная зона на скриншоте)
+            super.init();
+            // Добавляем телепорт справа от стандартных стоек (в синюю зону)
+            stances.add(teleportStance);
+        }
+
+        @Override
         public void load() {
             super.load();
             region = Core.atlas.find("toxopid");
@@ -252,7 +256,7 @@ public class TitansUnitTypes {
                 tpCooldowns.put(unit, Math.max(0f, cd - Time.delta));
             }
 
-            // Механика телепортации через CommandAI и стойку командования
+            // Механика телепортации через CommandAI
             if (unit.controller() instanceof CommandAI ai && ai.hasStance(teleportStance)) {
                 if (ai.targetPos != null) {
                     float tx = ai.targetPos.x;
