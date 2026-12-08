@@ -1,10 +1,10 @@
 package titans.content;
 
+import arc.Core;
 import arc.graphics.Color;
 import mindustry.Vars;
 import mindustry.content.Blocks;
 import mindustry.content.Fx;
-import mindustry.content.UnitTypes;
 import mindustry.entities.bullet.BasicBulletType;
 import mindustry.entities.bullet.BulletType;
 import mindustry.game.Team;
@@ -50,8 +50,8 @@ public class TitansUnitTypes {
         @Override
         public void load() {
             super.load();
-            // В v8 берем спрайт только после загрузки атласа
-            region = UnitTypes.disrupt.weapons.first().bullet.spawnUnit.region;
+            // Берем спрайт ракеты Disrupt напрямую из атласа по имени
+            region = Core.atlas.find("disrupt-missile");
         }};
 
         monarch = new UnitType("monarch") {{
@@ -74,7 +74,7 @@ public class TitansUnitTypes {
                 recoil = 5f;
                 shake = 3f;
                 ejectEffect = Fx.casing4;
-                shootSound = Sounds.shootAlpha;
+                shootSound = Sounds.missileLaunch;
 
                 bullet = new BulletType(0f, 0f) {{
                     shootEffect = Fx.shootBig;
@@ -86,16 +86,20 @@ public class TitansUnitTypes {
             @Override
             public void load() {
                 super.load();
-                region = UnitTypes.reign.weapons.first().region;
+                // Берем спрайт пушки Власти напрямую из атласа
+                region = Core.atlas.find("reign-weapon");
             }});
         }
 
         @Override
         public void load() {
             super.load();
-            region = UnitTypes.reign.region;
-            legRegion = UnitTypes.reign.legRegion;
-            baseRegion = UnitTypes.reign.baseRegion;
+            // Берем спрайты корпуса и ног Власти напрямую из атласа
+            region = Core.atlas.find("reign");
+            legRegion = Core.atlas.find("reign-leg");
+            baseRegion = Core.atlas.find("reign-base");
+            jointRegion = Core.atlas.find("reign-joint");
+            footRegion = Core.atlas.find("reign-foot");
         }
 
         @Override
