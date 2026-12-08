@@ -12,6 +12,7 @@ import mindustry.ai.types.CommandAI;
 import mindustry.content.Fx;
 import mindustry.content.Items;
 import mindustry.content.Planets;
+import mindustry.entities.EntityCollisions.SolidPred;
 import mindustry.entities.Units;
 import mindustry.entities.bullet.ArtilleryBulletType;
 import mindustry.entities.bullet.BasicBulletType;
@@ -33,7 +34,7 @@ public class LeviathanUnit {
     private static final ObjectFloatMap<Unit> spawnTimers = new ObjectFloatMap<>();
 
     public static void load() {
-        // Стойка разрешения выхода на сушу
+        // Переключатель режима: ВЫКЛ = только вода (глубокая и мелкая), ВКЛ = выход на сушу до 10 блоков
         amphibiousStance = new UnitStance("leviathan-land-walk", "commandRally", null) {
             @Override
             public String localized() {
@@ -45,9 +46,9 @@ public class LeviathanUnit {
         ArtilleryBulletType leviathanShell = new ArtilleryBulletType(3.2f, 450f) {{
             width = 18f;
             height = 22f;
-            lifetime = 125f; // 3.2 * 125 = 400 пикселей (50 блоков)
+            lifetime = 125f;
             splashDamage = 650f;
-            splashDamageRadius = 32f; // 4 блока
+            splashDamageRadius = 32f;
             collidesTiles = false;
             collidesAir = false;
             scaleLife = true;
@@ -58,7 +59,7 @@ public class LeviathanUnit {
             smokeEffect = Fx.shootBigSmoke2;
         }};
 
-        // Тестовая турель для проверки навесной артиллерии
+        // Тестовая турель навесной артиллерии
         testArtilleryTurret = new ItemTurret("leviathan-test-artillery") {{
             localizedName = "Тест: Навесная артиллерия";
             description = "Тестовая турель со снарядами Левиафана (дальность 50 блоков, сплэш 4 блока).";
@@ -89,10 +90,10 @@ public class LeviathanUnit {
             shownPlanets.add(Planets.serpulo);
             constructor = LegsUnit::create;
 
-            // ФИКС 1 и 2: Не тонет в глубокой воде и может прокладывать путь по воде и суше
+            // Разрешаем свободное плавание на любой глубине и выход на берег
             canDrown = false;
             hovering = true;
-            naval = true;
+            allowLegStep = true;
             pathCost = Pathfinder.costTypes.get(Pathfinder.costHover);
 
             health = 55000f;
@@ -101,7 +102,6 @@ public class LeviathanUnit {
             hitSize = 36f;
             rotateSpeed = 1.1f;
 
-            // Параметры лап
             legCount = 8;
             legLength = 80f;
             legForwardScl = 0.45f;
@@ -159,6 +159,15 @@ public class LeviathanUnit {
             }});
         }
 
+        // Убираем запрет на глубокую воду, который по умолчанию есть у всех пауков (LegsUnit)
+        @Override
+        public SolidPred solidity() {
+            return (x, y) -> {
+                Tile tile = Vars.world.tile(x, y);
+                return tile == null || tile.solid();
+            };
+        }
+
         @Override
         public void init() {
             super.init();
@@ -190,7 +199,7 @@ public class LeviathanUnit {
             boolean onLand = unit.floorOn() != null && !unit.floorOn().isLiquid;
             boolean allowLand = unit.controller() instanceof CommandAI ai && ai.hasStance(amphibiousStance);
 
-            // 1. Контроль выхода на сушу (макс. 10 блоков от воды)
+            // 1. Контроль режима "Выход на сушу" (если выключен — возвращаем в воду; если включен — не дальше 10 блоков)
             if (onLand) {
                 float distToWater = getDistanceToWater(unit, 12);
                 if (!allowLand || distToWater > 10f) {
@@ -210,13 +219,13 @@ public class LeviathanUnit {
             // 3. Пополнение эскадрильи Стражей (до 6 штук, только когда Левиафан в воде)
             if (!onLand) {
                 int currentGuardians = Units.count(unit.x, unit.y, 36f * 8f,
-                    u -> u.team == unit.team && u.type == GuardianUnit.guardian && u.controller() instanceof GuardianAI gai && gai.leader == unit);
+                    u -> u.team == unit.team && u.type == GuardianUnit.guardian && u.controller() instanceof GuardianUnit.GuardianAI gai && gai.leader == unit);
 
                 if (currentGuardians < 6) {
                     float timer = spawnTimers.get(unit, 0f) + Time.delta;
-                    if (timer >= 180f) { // Новый Страж каждые 3 секунды
+                    if (timer >= 180f) {
                         Unit g = GuardianUnit.guardian.spawn(unit.team, unit.x, unit.y);
-                        if (g.controller() instanceof GuardianAI gai) {
+                        if (g.controller() instanceof GuardianUnit.GuardianAI gai) {
                             gai.leader = unit;
                         }
                         Fx.spawn.at(unit.x, unit.y);
@@ -268,7 +277,7 @@ public class LeviathanUnit {
 
             if (nearestWater != null) {
                 float angle = unit.angleTo(nearestWater.worldx(), nearestWater.worldy());
-                unit.vel.add(Angles.trnsx(angle, 0.25f), Angles.trnsy(angle, 0.25f));
+                unit.vel.add(Angles.trnsx(angle, 0.35f), Angles.trnsy(angle, 0.35f));
             }
         }};
     }
