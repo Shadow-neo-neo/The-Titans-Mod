@@ -159,14 +159,7 @@ public class LeviathanUnit {
             }});
         }
 
-        // Убираем запрет на глубокую воду, который по умолчанию есть у всех пауков (LegsUnit)
-        @Override
-        public SolidPred solidity() {
-            return (x, y) -> {
-                Tile tile = Vars.world.tile(x, y);
-                return tile == null || tile.solid();
-            };
-        }
+        
 
         @Override
         public void init() {
