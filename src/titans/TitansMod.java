@@ -14,6 +14,7 @@ public class TitansMod extends Mod {
     @Override
     public void loadContent() {
         TitansUnitTypes.load(); // Загружает Монарха и Разлома
+        GuardianUnit.load();
         LeviathanUnit.load();   // Загружает Левиафана, дронов и тестовую артиллерию
         Log.info("The Titans Mod: весь контент успешно загружен.");
     }
