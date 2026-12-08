@@ -135,7 +135,7 @@ public class TitansUnitTypes {
                 float timer = breakTimers.get(unit, 0f) + Time.delta;
                 if (timer >= 120f) {
                     // Сносим 2 ряда в глубину (depth = 0 и 1) и 3 блока в ширину (side = -1, 0, 1)
-                    for (int depth = 0; depth < 2; depth++) {
+                    for (int depth = -1; depth < 1; depth++) {
                         float dist = baseDist + depth * Vars.tilesize;
                         float rowX = unit.x + Angles.trnsx(unit.rotation, dist);
                         float rowY = unit.y + Angles.trnsy(unit.rotation, dist);
