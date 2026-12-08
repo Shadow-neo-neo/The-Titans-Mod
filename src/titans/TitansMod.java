@@ -26,9 +26,6 @@ public class TitansMod extends Mod {
     public void loadContent() {
         teleportStance = new UnitStance("rift-teleport", "Телепортация", Icon.upOpen);
 
-        // ==========================================
-        // ЮНИТ 1: МОНАРХ (Осадный буровой шагоход)
-        // ==========================================
         monarch = new UnitType("monarch") {{
             localizedName = "Монарх";
             description = "Сверхтяжелый осадный шагоход. Пробуривает проходы шириной в 3 блока сквозь скалы и сокрушает вражеские укрепления навесной артиллерией.";
@@ -64,7 +61,8 @@ public class TitansMod extends Mod {
                     hitEffect = Fx.massiveExplosion;
                 }};
             }});
-        }} {
+        }
+
             @Override
             public void update(Unit unit) {
                 super.update(unit);
@@ -130,9 +128,6 @@ public class TitansMod extends Mod {
             }
         };
 
-        // ==========================================
-        // ЮНИТ 2: РАЗЛОМ (Паук с телепортом и проседанием грунта)
-        // ==========================================
         rift = new UnitType("rift") {{
             localizedName = "Разлом";
             description = "Пространственный шагоход-паук. Способен совершать мгновенные скачки через панель командования и своим весом продавливает грунт до водоносных слоев.";
@@ -171,7 +166,8 @@ public class TitansMod extends Mod {
                     hitEffect = Fx.purpleLaserChargeSmall;
                 }};
             }});
-        }} {
+        }
+
             final float maxTeleportRange = 240f;
             final float teleportReloadTime = 480f;
 
