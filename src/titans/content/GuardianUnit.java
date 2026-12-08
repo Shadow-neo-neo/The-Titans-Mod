@@ -133,7 +133,7 @@ public class GuardianUnit {
                         squad.add(u);
                     }
                 });
-                squad.sortComparingInt(u -> u.id);
+                squad.sort(u -> u.id);
 
                 int index = Math.max(0, squad.indexOf(unit));
                 int count = Math.max(1, squad.size);
