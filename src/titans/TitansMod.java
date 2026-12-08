@@ -9,54 +9,92 @@ import mindustry.entities.bullet.*;
 import mindustry.gen.*;
 import mindustry.mod.*;
 import mindustry.type.*;
+import mindustry.type.unit.*;
 import mindustry.world.*;
 import mindustry.world.blocks.environment.*;
 
 public class TitansMod extends Mod {
-    public static UnitType monarch;
+    public static UnitType monarch, monarchMissile;
 
-    // Таймеры прогресса бурения для каждого Монарха на карте
     private static final ObjectFloatMap<Unit> drillTimers = new ObjectFloatMap<>();
 
     @Override
     public void loadContent() {
+        monarchMissile = new MissileUnitType("monarch-missile") {{
+            speed = 4.6f;
+            maxRange = 6f;
+            lifetime = 95f;
+            outlineColor = Color.valueOf("2d2f39");
+            engineColor = Color.valueOf("ffaa5f");
+            trailColor = Color.valueOf("d4502a");
+            engineLayer = 110f;
+            engineSize = 3.1f;
+            engineOffset = 10f;
+            rotateSpeed = 0.25f;
+            trailLength = 18;
+            missileAccelTime = 30f;
+            lowAltitude = true;
+            loopSound = Sounds.missileTrail;
+            loopSoundVolume = 0.6f;
+            deathSound = Sounds.largeExplosion;
+            targetAir = false;
+            targetUnderBlocks = false;
+
+            health = 210f;
+            hidden = true;
+
+            weapons.add(new Weapon() {{
+                shootCone = 360f;
+                mirror = false;
+                reload = 1f;
+                deathExplosionEffect = Fx.massiveExplosion;
+                shootOnDeath = true;
+                shake = 10f;
+                bullet = new ExplosionBulletType(850f, 56f) {{
+                    hitColor = Color.valueOf("ffaa5f");
+                    shootEffect = new mindustry.entities.effect.MultiEffect(
+                        Fx.massiveExplosion,
+                        Fx.scatheExplosion,
+                        Fx.scatheLight
+                    );
+                    collidesAir = false;
+                }};
+            }});
+        }};
+
         monarch = new UnitType("monarch") {
             {
                 localizedName = "Монарх";
-                description = "Сверхтяжелый осадный шагоход. Пробуривает проходы шириной в 3 блока сквозь скалы и сокрушает вражеские укрепления навесной артиллерией.";
+                description = "Сверхтяжелый осадный шагоход. Пробуривает проходы шириной в 3 блока сквозь скалы и обстреливает вражеские укрепления дальнобойными ракетами.";
 
                 constructor = MechUnit::create;
                 speed = 0.42f;
-                // Габариты 15.5px (почти 2 тайла) — не пролезет в проход шириной 1 блок
                 hitSize = 15.5f;
                 health = 24000f;
                 armor = 18f;
 
-                // Навесная артиллерия против вражеских построек и стен
-                weapons.add(new Weapon("monarch-artillery") {{
-                    reload = 90f;
-                    x = 16f;
-                    y = -2f;
-                    shoot.shots = 4;
-                    shoot.shotDelay = 8f;
-                    inaccuracy = 12f;
-                    velocityRnd = 0.2f;
-                    shootSound = Sounds.artillery;
+                shownPlanets.add(Planets.serpulo);
 
-                    bullet = new ArtilleryBulletType(4.5f, 160f) {{
-                        width = 18f;
-                        height = 24f;
-                        lifetime = 85f;
-                        splashDamage = 140f;
-                        splashDamageRadius = 48f;
-                        frontColor = Color.valueOf("ffaa5f");
-                        backColor = Color.valueOf("d4502a");
-                        hitEffect = Fx.massiveExplosion;
+                weapons.add(new Weapon("monarch-missile-launcher") {{
+                    reload = 240f;
+                    x = 14f;
+                    y = -4f;
+                    shootY = 4f;
+                    rotate = false;
+                    shake = 4f;
+                    shootSound = Sounds.missileLaunch;
+
+                    bullet = new BulletType() {{
+                        shootEffect = Fx.shootBig;
+                        smokeEffect = Fx.shootBigSmoke2;
+                        shake = 2f;
+                        speed = 0f;
+                        keepVelocity = false;
+                        spawnUnit = monarchMissile;
                     }};
                 }});
             }
 
-            // Берем готовые спрайты от Власти (Reign), чтобы юнит не был невидимым
             @Override
             public void load() {
                 super.load();
@@ -74,7 +112,6 @@ public class TitansMod extends Mod {
                     return;
                 }
 
-                // Бурение работает только при движении вперед
                 if (unit.vel.len() > 0.02f) {
                     float frontDist = hitSize + 4f;
                     float frontX = unit.x + Angles.trnsx(unit.rotation, frontDist);
@@ -83,7 +120,6 @@ public class TitansMod extends Mod {
                     int centerTileX = World.toTile(frontX);
                     int centerTileY = World.toTile(frontY);
 
-                    // Перпендикуляр к взгляду для захвата ширины ровно в 3 тайла (-1, 0, +1)
                     float sideX = Angles.trnsx(unit.rotation - 90f, 1f);
                     float sideY = Angles.trnsy(unit.rotation - 90f, 1f);
 
@@ -101,28 +137,25 @@ public class TitansMod extends Mod {
                     }
 
                     if (rockTiles.any()) {
-                        // Сопротивление породы: замедляем Монарха на 70%
                         unit.vel.scl(0.3f);
 
                         float timer = drillTimers.get(unit, 0f) + 1f;
                         drillTimers.put(unit, timer);
 
-                        // Частицы искр и звук бурения каждые 5 тиков
                         if (timer % 5f < 1f) {
                             for (Tile t : rockTiles) {
                                 Fx.mineHuge.at(t.worldx(), t.worldy(), t.block().mapColor);
                                 Fx.hitBulletColor.at(t.worldx(), t.worldy(), Color.valueOf("ffaa5f"));
                             }
-                            Sounds.drill.at(frontX, frontY, 0.8f, 0.6f);
+                            Sounds.drillImpact.at(frontX, frontY, 0.8f, 0.6f);
                         }
 
-                        // Через 120 тиков (2 сек) пробиваем ряд из 3 скал
-                        if (timer >= 120f) {
+                        if (timer >= 40f) {
                             for (Tile t : rockTiles) {
                                 Fx.breakProp.at(t.worldx(), t.worldy());
                                 t.setBlock(Blocks.air);
                             }
-                            Sounds.boom.at(frontX, frontY, 1.2f, 0.7f);
+                            Sounds.explosion.at(frontX, frontY, 1.2f, 0.7f);
                             drillTimers.put(unit, 0f);
                         }
                     } else {
