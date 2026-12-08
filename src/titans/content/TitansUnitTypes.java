@@ -162,9 +162,13 @@ public class TitansUnitTypes {
         }};
 
         // Стойка телепортации для Разлома с временной текстурой "ohno"
-        teleportStance = new UnitStance("rift-teleport", "ohno", null) {{
-            localizedName = "Телепортация";
-        }};
+        teleportStance = new UnitStance("rift-teleport", "ohno", null) {
+            @Override
+            public String localized() {
+                return "Телепортация";
+            }
+        };
+
 
         // Суперюнит 2: Разлом
         rift = new UnitType("rift") {{
