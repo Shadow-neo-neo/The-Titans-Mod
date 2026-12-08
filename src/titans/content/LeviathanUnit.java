@@ -93,7 +93,7 @@ public class LeviathanUnit {
             canDrown = false;
             hovering = true;
             naval = true;
-            pathCost = Pathfinder.hover;
+            pathCost = Pathfinder.costTypes.get(Pathfinder.costHover);
 
             health = 55000f;
             armor = 25f;
