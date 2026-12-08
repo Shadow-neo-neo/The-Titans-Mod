@@ -6,6 +6,7 @@ import arc.math.Angles;
 import arc.struct.ObjectFloatMap;
 import arc.util.Time;
 import mindustry.Vars;
+import mindustry.ai.ControlPathfinder;
 import mindustry.ai.Pathfinder;
 import mindustry.ai.UnitStance;
 import mindustry.ai.types.CommandAI;
@@ -91,6 +92,7 @@ public class LeviathanUnit {
             constructor = LegsUnit::create;
 
             // Разрешаем свободное плавание на любой глубине и выход на берег
+            naval = true;
             canDrown = false;
             hovering = true;
             allowLegStep = true;
