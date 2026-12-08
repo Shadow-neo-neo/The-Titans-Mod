@@ -60,11 +60,11 @@ public class TitansUnitTypes {
 
             health = 45000f;
             armor = 22f;
-            speed = 0.35f;
+            speed = 0.25f;
             hitSize = 34f;
-            rotateSpeed = 1.4f;
+            rotateSpeed = 1f;
 
-            stepShake = 1.5f;
+            stepShake = 2f;
             mechFrontSway = 1.9f;
             mechSideSway = 0.6f;
 
@@ -90,7 +90,6 @@ public class TitansUnitTypes {
             }});
         }
 
-        // Храним персональный таймер разрушения стен для каждого Монарха
         private final ObjectFloatMap<Unit> breakTimers = new ObjectFloatMap<>();
 
         @Override
@@ -107,24 +106,25 @@ public class TitansUnitTypes {
         public void update(Unit unit) {
             super.update(unit);
 
-            // Убираем мертвых юнитов из памяти, чтобы не забивать ОЗУ
             if (!unit.isValid()) {
                 breakTimers.remove(unit, 0f);
                 return;
             }
 
-            // Дистанция вплотную перед носом юнита
-            float frontDist = unit.hitSize / 2f + 3f;
-            float frontX = unit.x + Angles.trnsx(unit.rotation, frontDist);
-            float frontY = unit.y + Angles.trnsy(unit.rotation, frontDist);
+            // Точка физического касания перед носом (чуть ближе hitSize/2, чтобы цеплять первый ряд)
+            float baseDist = unit.hitSize / 2f - 2f;
 
-            // Перпендикулярный вектор (влево-вправо от носа) для ширины в 3 блока (-1, 0, +1)
+            // Перпендикулярный вектор для ширины в 3 блока (-1, 0, +1)
             float sideX = Angles.trnsx(unit.rotation + 90f, Vars.tilesize);
             float sideY = Angles.trnsy(unit.rotation + 90f, Vars.tilesize);
 
+            // Проверяем, упирается ли юнит в первый (ближний) ряд стен
             boolean touchingWall = false;
-            for (int i = -1; i <= 1; i++) {
-                Tile tile = Vars.world.tileWorld(frontX + sideX * i, frontY + sideY * i);
+            float firstRowX = unit.x + Angles.trnsx(unit.rotation, baseDist);
+            float firstRowY = unit.y + Angles.trnsy(unit.rotation, baseDist);
+
+            for (int side = -1; side <= 1; side++) {
+                Tile tile = Vars.world.tileWorld(firstRowX + sideX * side, firstRowY + sideY * side);
                 if (tile != null && tile.block() instanceof StaticWall) {
                     touchingWall = true;
                     break;
@@ -132,25 +132,27 @@ public class TitansUnitTypes {
             }
 
             if (touchingWall) {
-                // Копим таймер, пока упираемся в стену (120 тиков = 2 секунды)
                 float timer = breakTimers.get(unit, 0f) + Time.delta;
                 if (timer >= 120f) {
-                    int brokenCount = 0;
-                    for (int i = -1; i <= 1; i++) {
-                        if (brokenCount >= 3) break;
-                        Tile tile = Vars.world.tileWorld(frontX + sideX * i, frontY + sideY * i);
-                        if (tile != null && tile.block() instanceof StaticWall) {
-                            Fx.breakProp.at(tile.worldx(), tile.worldy(), tile.block().size);
-                            Call.setTile(tile, Blocks.air, Team.derelict, 0);
-                            brokenCount++;
+                    // Сносим 2 ряда в глубину (depth = 0 и 1) и 3 блока в ширину (side = -1, 0, 1)
+                    for (int depth = 0; depth < 2; depth++) {
+                        float dist = baseDist + depth * Vars.tilesize;
+                        float rowX = unit.x + Angles.trnsx(unit.rotation, dist);
+                        float rowY = unit.y + Angles.trnsy(unit.rotation, dist);
+
+                        for (int side = -1; side <= 1; side++) {
+                            Tile tile = Vars.world.tileWorld(rowX + sideX * side, rowY + sideY * side);
+                            if (tile != null && tile.block() instanceof StaticWall) {
+                                Fx.breakProp.at(tile.worldx(), tile.worldy(), tile.block().size);
+                                Call.setTile(tile, Blocks.air, Team.derelict, 0);
+                            }
                         }
                     }
-                    breakTimers.put(unit, 0f); // Сбрасываем таймер после пролома ряда
+                    breakTimers.put(unit, 0f);
                 } else {
                     breakTimers.put(unit, timer);
                 }
             } else {
-                // Если стена перед носом исчезла — обнуляем таймер
                 breakTimers.put(unit, 0f);
             }
         }};
