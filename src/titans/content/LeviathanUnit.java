@@ -235,13 +235,7 @@ public class LeviathanUnit {
             footRegion = Core.atlas.find("toxopid-foot");
         }
 
-        @Override
-        public void drawLegs(Unit unit) {
-            // Отрисовываем лапы только когда Левиафан на суше
-            if (unit.floorOn() != null && !unit.floorOn().isLiquid) {
-                super.drawLegs(unit);
-            }
-        }
+        
 
         @Override
         public void update(Unit unit) {
