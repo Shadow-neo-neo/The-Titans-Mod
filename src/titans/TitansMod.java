@@ -2,6 +2,7 @@ package titans;
 
 import arc.util.Log;
 import mindustry.mod.Mod;
+import titans.content.GuardianUnit;
 import titans.content.LeviathanUnit;
 import titans.content.TitansUnitTypes;
 
