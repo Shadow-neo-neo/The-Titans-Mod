@@ -3,12 +3,10 @@ package titans.content;
 import arc.Core;
 import arc.graphics.Color;
 import arc.math.Angles;
-import arc.math.Mathf;
 import arc.struct.ObjectFloatMap;
-import arc.struct.ObjectMap;
-import arc.struct.Seq;
 import arc.util.Time;
 import mindustry.Vars;
+import mindustry.ai.Pathfinder;
 import mindustry.ai.UnitStance;
 import mindustry.ai.types.CommandAI;
 import mindustry.content.Fx;
@@ -17,171 +15,116 @@ import mindustry.content.Planets;
 import mindustry.entities.Units;
 import mindustry.entities.bullet.ArtilleryBulletType;
 import mindustry.entities.bullet.BasicBulletType;
-import mindustry.entities.bullet.BulletType;
 import mindustry.entities.units.WeaponMount;
-import mindustry.gen.Building;
-import mindustry.gen.Healthc;
 import mindustry.gen.LegsUnit;
-import mindustry.gen.Teamc;
 import mindustry.gen.Unit;
-import mindustry.gen.UnitEntity;
 import mindustry.type.Category;
+import mindustry.type.ItemStack;
 import mindustry.type.UnitType;
 import mindustry.type.Weapon;
-import mindustry.world.Block;
 import mindustry.world.Tile;
 import mindustry.world.blocks.defense.turrets.ItemTurret;
-import mindustry.world.meta.BuildVisibility;
-
-import static mindustry.type.ItemStack.with;
 
 public class LeviathanUnit {
-    public static UnitType leviathan, leviathanDrone;
+    public static UnitType leviathan;
     public static UnitStance amphibiousStance;
-    public static Block testArtilleryTurret;
+    public static ItemTurret testArtilleryTurret;
 
-    private static final ObjectMap<Unit, Seq<Unit>> activeDrones = new ObjectMap<>();
     private static final ObjectFloatMap<Unit> spawnTimers = new ObjectFloatMap<>();
-    private static final ObjectFloatMap<Unit> orbitAngles = new ObjectFloatMap<>();
-    private static final ObjectMap<Unit, Teamc> aggroTargets = new ObjectMap<>();
-    private static final ObjectFloatMap<Unit> lastHealthMap = new ObjectFloatMap<>();
 
     public static void load() {
-        // Общий снаряд навесной артиллерии (дальность 50 блоков = 400f, сплэш 4 блока = 32f)
-        BulletType leviathanShell = new ArtilleryBulletType(4f, 450f) {{
-            lifetime = 100f; // 4f * 100f = 400f (ровно 50 блоков)
-            splashDamage = 450f;
-            splashDamageRadius = 32f; // 4 блока
-            width = 16f;
-            height = 16f;
-            hitEffect = Fx.massiveExplosion;
-            despawnEffect = Fx.massiveExplosion;
-            smokeEffect = Fx.shootBigSmoke;
-            frontColor = Color.valueOf("feb380");
-            backColor = Color.valueOf("ea8878");
-            collidesAir = false;
-        }};
-
-        // Тестовая турель навесной артиллерии для проверки вне юнита
-        testArtilleryTurret = new ItemTurret("leviathan-test-artillery") {{
-            localizedName = "Тест: Навесная артиллерия";
-            description = "Тестовая башня для проверки баллистики и радиуса взрыва снаряда Левиафана.";
-            requirements(Category.turret, BuildVisibility.shown, with(Items.copper, 50));
-            size = 3;
-            health = 2000;
-            range = 400f; // 50 блоков
-            reload = 90f;
-            recoil = 3f;
-            shake = 2f;
-            targetAir = false;
-
-            ammo(
-                Items.copper, leviathanShell,
-                Items.graphite, leviathanShell,
-                Items.silicon, leviathanShell
-            );
-        }};
-
         // Стойка разрешения выхода на сушу
-        amphibiousStance = new UnitStance("leviathan-land", "commandRally", null) {
+        amphibiousStance = new UnitStance("leviathan-land-walk", "commandRally", null) {
             @Override
             public String localized() {
                 return "Выход на сушу";
             }
         };
 
-        // Дрон-защитник Левиафана (на базе Зенита)
-        leviathanDrone = new UnitType("leviathan-drone") {{
-            localizedName = "Страж Левиафана";
-            constructor = UnitEntity::create;
-            flying = true;
-            health = 1400f;
-            armor = 6f;
-            speed = 3.2f;
-            accel = 0.08f;
-            drag = 0.04f;
-            hitSize = 14f;
-            rotateSpeed = 5f;
-            engineOffset = 10f;
-            engineSize = 2.5f;
-            playerControllable = false;
-            logicControllable = false;
+        // Снаряд навесной артиллерии (дальность 50 блоков = 400f, сплэш 4 блока = 32f)
+        ArtilleryBulletType leviathanShell = new ArtilleryBulletType(3.2f, 450f) {{
+            width = 18f;
+            height = 22f;
+            lifetime = 125f; // 3.2 * 125 = 400 пикселей (50 блоков)
+            splashDamage = 650f;
+            splashDamageRadius = 32f; // 4 блока
+            collidesTiles = false;
+            collidesAir = false;
+            scaleLife = true;
+            frontColor = Color.valueOf("feb380");
+            backColor = Color.valueOf("ea8878");
+            hitEffect = Fx.massiveExplosion;
+            despawnEffect = Fx.massiveExplosion;
+            smokeEffect = Fx.shootBigSmoke2;
+        }};
 
-            weapons.add(new Weapon("leviathan-drone-weapon") {{
-                x = 5f;
-                y = 2f;
-                reload = 18f;
-                rotate = true;
-                bullet = new BasicBulletType(5.5f, 45f) {{
-                    lifetime = 35f;
-                    width = 8f;
-                    height = 10f;
-                }};
-            }
-
-            @Override
-            public void load() {
-                super.load();
-                region = Core.atlas.find("zenith-weapon");
-            }});
+        // Тестовая турель для проверки навесной артиллерии
+        testArtilleryTurret = new ItemTurret("leviathan-test-artillery") {{
+            localizedName = "Тест: Навесная артиллерия";
+            description = "Тестовая турель со снарядами Левиафана (дальность 50 блоков, сплэш 4 блока).";
+            requirements(Category.turret, ItemStack.with(Items.copper, 10));
+            size = 3;
+            range = 400f;
+            reload = 90f;
+            recoil = 4f;
+            shake = 3f;
+            ammo(
+                Items.copper, leviathanShell,
+                Items.graphite, leviathanShell,
+                Items.silicon, leviathanShell
+            );
         }
 
         @Override
         public void load() {
             super.load();
-            region = Core.atlas.find("zenith");
-            fullIcon = Core.atlas.find("zenith-full");
-            uiIcon = Core.atlas.find("zenith-full");
+            region = Core.atlas.find("ripple");
         }};
 
-        // Суперюнит 3: Левиафан
+        // Суперюнит: Левиафан
         leviathan = new UnitType("leviathan") {{
             localizedName = "Левиафан";
-            description = "Морской титан-амфибия. В воде окружен эскадрильей дронов и ведет навесной огонь. На суше теряет дронов и артиллерию, но сохраняет скорострельные орудия.";
+            description = "Морской титан-амфибия. В воде защищен звеном из 6 Стражей и ведет огонь навесной артиллерией. На суше теряет дронов и тяжелую артиллерию.";
 
             shownPlanets.add(Planets.serpulo);
             constructor = LegsUnit::create;
-            hovering = true; // Не тонет в глубокой воде и может шагать по суше
 
-            health = 52000f;
-            armor = 24f;
-            speed = 0.45f;
+            // ФИКС 1 и 2: Не тонет в глубокой воде и может прокладывать путь по воде и суше
+            canDrown = false;
+            hovering = true;
+            naval = true;
+            pathCost = Pathfinder.costNaval;
+
+            health = 55000f;
+            armor = 25f;
+            speed = 0.42f;
             hitSize = 36f;
             rotateSpeed = 1.1f;
 
-            // Параметры лап (отрисовываются только на суше)
+            // Параметры лап
             legCount = 8;
-            legLength = 75f;
+            legLength = 80f;
             legForwardScl = 0.45f;
             legMoveSpace = 0.85f;
-            rippleScale = 3f;
-            stepShake = 1.2f;
+            rippleScale = 3.5f;
+            stepShake = 1.5f;
             legGroupSize = 3;
-            legExtension = -20f;
+            legExtension = -22f;
             legBaseOffset = 22f;
+            legStraightness = 0.4f;
+            baseLegStraightness = 0.5f;
 
             // Оружие 1: Навесная артиллерия (блокируется на суше)
             weapons.add(new Weapon("leviathan-artillery") {{
                 x = 0f;
-                y = -8f;
+                y = -6f;
                 mirror = false;
                 reload = 110f;
                 rotate = true;
                 rotateSpeed = 1.8f;
-                recoil = 4f;
-                shake = 3f;
+                recoil = 5f;
+                shake = 4f;
                 bullet = leviathanShell;
-            }
-
-            @Override
-            public void update(Unit unit, WeaponMount mount) {
-                // Блокируем стрельбу при выходе на сушу
-                if (unit.floorOn() != null && !unit.floorOn().isLiquid) {
-                    mount.reload = reload;
-                    mount.shoot = false;
-                    return;
-                }
-                super.update(unit, mount);
             }
 
             @Override
@@ -190,28 +133,29 @@ public class LeviathanUnit {
                 region = Core.atlas.find("omura-weapon");
             }});
 
-            // Оружие 2: Скорострельная пушка Спектра (работает всегда)
+            // Оружие 2: Вспомогательная пушка "Спектр" (работает всегда)
             weapons.add(new Weapon("leviathan-spectre") {{
-                x = 18f;
-                y = 6f;
-                reload = 7f;
+                x = 14f;
+                y = 8f;
+                reload = 12f;
                 rotate = true;
                 rotateSpeed = 4f;
-                inaccuracy = 4f;
-                recoil = 2f;
-                bullet = new BasicBulletType(7.5f, 65f) {{
-                    lifetime = 32f; // 240f дальность
-                    width = 11f;
-                    height = 15f;
-                    frontColor = Color.valueOf("ffffff");
-                    backColor = Color.valueOf("feb380");
+                inaccuracy = 3f;
+                ejectEffect = Fx.casing3;
+                bullet = new BasicBulletType(7.5f, 95f) {{
+                    width = 13f;
+                    height = 19f;
+                    lifetime = 32f;
+                    pierce = true;
+                    pierceCap = 2;
+                    shootEffect = Fx.shootBig;
                 }};
             }
 
             @Override
             public void load() {
                 super.load();
-                region = Core.atlas.find("spectre-weapon");
+                region = Core.atlas.find("spectre");
             }});
         }
 
@@ -228,154 +172,104 @@ public class LeviathanUnit {
             fullIcon = Core.atlas.find("omura-full");
             uiIcon = Core.atlas.find("omura-full");
 
-            // Лапы Токсопида для отображения на суше
             legRegion = Core.atlas.find("toxopid-leg");
             legBaseRegion = Core.atlas.find("toxopid-leg-base");
             jointRegion = Core.atlas.find("toxopid-joint");
             footRegion = Core.atlas.find("toxopid-foot");
         }
 
-        
-
         @Override
         public void update(Unit unit) {
             super.update(unit);
 
             if (!unit.isValid()) {
-                Seq<Unit> deadList = activeDrones.remove(unit);
-                if (deadList != null) {
-                    for (Unit d : deadList) {
-                        if (d.isValid()) d.kill();
-                    }
-                }
                 spawnTimers.remove(unit, 0f);
-                orbitAngles.remove(unit, 0f);
-                aggroTargets.remove(unit);
-                lastHealthMap.remove(unit, 0f);
                 return;
             }
 
             boolean onLand = unit.floorOn() != null && !unit.floorOn().isLiquid;
-            boolean canWalkLand = unit.controller() instanceof CommandAI ai && ai.hasStance(amphibiousStance);
+            boolean allowLand = unit.controller() instanceof CommandAI ai && ai.hasStance(amphibiousStance);
 
-            // 1. КОНТРОЛЬ ВЫХОДА НА СУШУ (не дальше 10 блоков от воды и только при активной стойке)
+            // 1. Контроль выхода на сушу (макс. 10 блоков от воды)
             if (onLand) {
-                Tile nearestWater = findNearestWater(unit.tileX(), unit.tileY(), 14);
-                float distToWater = nearestWater == null ? 999f : Mathf.dst(unit.x, unit.y, nearestWater.worldx(), nearestWater.worldy());
-
-                if (!canWalkLand || distToWater > 10f * Vars.tilesize) {
-                    if (nearestWater != null) {
-                        float backAngle = unit.angleTo(nearestWater.worldx(), nearestWater.worldy());
-                        unit.vel.set(Angles.trnsx(backAngle, speed * 1.5f), Angles.trnsy(backAngle, speed * 1.5f));
-                        unit.moveAt(unit.vel);
-                    }
+                float distToWater = getDistanceToWater(unit, 12);
+                if (!allowLand || distToWater > 10f) {
+                    pushBackToWater(unit);
                 }
             }
 
-            // 2. УПРАВЛЕНИЕ ЭСКАДРИЛЬЕЙ ДРОНОВ (до 6 штук)
-            Seq<Unit> drones = activeDrones.get(unit, Seq::new);
-            drones.removeAll(d -> !d.isValid() || d.dead);
-
-            // Штраф за выход на сушу: все дроны мгновенно уничтожаются
-            if (onLand) {
-                for (Unit d : drones) {
-                    d.kill();
-                }
-                drones.clear();
-                aggroTargets.remove(unit);
-                spawnTimers.put(unit, 0f);
-                lastHealthMap.put(unit, unit.health);
-                return;
-            }
-
-            // Спавн нового дрона в воде (раз в 5 секунд = 300 тиков, максимум 6)
-            if (drones.size < 6) {
-                float st = spawnTimers.get(unit, 0f) + Time.delta;
-                if (st >= 300f) {
-                    Unit d = leviathanDrone.spawn(unit.team, unit.x, unit.y);
-                    drones.add(d);
-                    Fx.spawn.at(unit.x, unit.y);
-                    spawnTimers.put(unit, 0f);
-                } else {
-                    spawnTimers.put(unit, st);
+            // 2. Блокировка навесной артиллерии (оружие №0) на суше
+            if (unit.mounts.length > 0) {
+                WeaponMount artilleryMount = unit.mounts[0];
+                if (onLand) {
+                    artilleryMount.reload = artilleryMount.weapon.reload;
+                    artilleryMount.shoot = false;
                 }
             }
 
-            // 3. ЛОГИКА АГРА (если Левиафан или дрон получил урон)
-            float prevHp = lastHealthMap.get(unit, unit.health);
-            boolean tookDamage = unit.health < prevHp - 0.1f;
-            lastHealthMap.put(unit, unit.health);
+            // 3. Пополнение эскадрильи Стражей (до 6 штук, только когда Левиафан в воде)
+            if (!onLand) {
+                int currentGuardians = Units.count(unit.x, unit.y, 36f * 8f,
+                    u -> u.team == unit.team && u.type == GuardianUnit.guardian && u.controller() instanceof GuardianAI gai && gai.leader == unit);
 
-            for (Unit d : drones) {
-                if (d.damaged()) tookDamage = true;
-            }
-
-            Teamc target = aggroTargets.get(unit);
-            // Проверка актуальности цели и радиуса возврата (35 блоков = 280f)
-            if (target != null) {
-                boolean invalidTarget = (target instanceof Healthc h && !h.isValid()) || target.team() == unit.team;
-                if (invalidTarget || !unit.within(target, 35f * Vars.tilesize)) {
-                    target = null;
-                    aggroTargets.remove(unit);
-                }
-            }
-
-            if (target == null && tookDamage) {
-                Teamc attacker = Units.closestEnemy(unit.team, unit.x, unit.y, 35f * Vars.tilesize, u -> true);
-                if (attacker != null) {
-                    target = attacker;
-                    aggroTargets.put(unit, target);
-                }
-            }
-
-            // 4. ДВИЖЕНИЕ ДРОНОВ: АТАКА ИЛИ ОРБИТА МНОГОУГОЛЬНИКА (радиус 10 блоков = 80f)
-            float baseAngle = orbitAngles.get(unit, 0f) - 0.8f * Time.delta; // По часовой стрелке
-            orbitAngles.put(unit, baseAngle);
-
-            int count = drones.size;
-            for (int i = 0; i < count; i++) {
-                Unit d = drones.get(i);
-                if (target != null) {
-                    // Преследование обидчика
-                    float angleToEnemy = d.angleTo(target);
-                    d.rotation = Angles.moveToward(d.rotation, angleToEnemy, 5f * Time.delta);
-                    if (!d.within(target, 14f * Vars.tilesize)) {
-                        d.vel.trns(angleToEnemy, leviathanDrone.speed);
+                if (currentGuardians < 6) {
+                    float timer = spawnTimers.get(unit, 0f) + Time.delta;
+                    if (timer >= 180f) { // Новый Страж каждые 3 секунды
+                        Unit g = GuardianUnit.guardian.spawn(unit.team, unit.x, unit.y);
+                        if (g.controller() instanceof GuardianAI gai) {
+                            gai.leader = unit;
+                        }
+                        Fx.spawn.at(unit.x, unit.y);
+                        spawnTimers.put(unit, 0f);
                     } else {
-                        d.vel.scl(0.85f);
+                        spawnTimers.put(unit, timer);
                     }
-                    d.controlWeapons(true, true);
-                } else {
-                    // Построение правильного многоугольника на орбите 10 блоков
-                    float slotAngle = baseAngle - (360f / count) * i;
-                    float destX = unit.x + Angles.trnsx(slotAngle, 10f * Vars.tilesize);
-                    float destY = unit.y + Angles.trnsy(slotAngle, 10f * Vars.tilesize);
-
-                    float moveAngle = d.angleTo(destX, destY);
-                    float dist = d.dst(destX, destY);
-                    d.vel.trns(moveAngle, Math.min(leviathanDrone.speed * 1.4f, dist * 0.15f));
-                    d.rotation = Angles.moveToward(d.rotation, slotAngle - 90f, 5f * Time.delta);
-                    d.controlWeapons(false, false);
                 }
             }
         }
 
-        private Tile findNearestWater(int cx, int cy, int maxRadius) {
-            Tile best = null;
-            float bestDst = Float.MAX_VALUE;
-            for (int dx = -maxRadius; dx <= maxRadius; dx++) {
-                for (int dy = -maxRadius; dy <= maxRadius; dy++) {
-                    Tile t = Vars.world.tile(cx + dx, cy + dy);
-                    if (t != null && t.floor() != null && t.floor().isLiquid) {
-                        float dst = dx * dx + dy * dy;
+        private float getDistanceToWater(Unit unit, int maxSearchTiles) {
+            Tile center = unit.tileOn();
+            if (center == null) return 999f;
+            if (center.floor().isLiquid) return 0f;
+
+            float minDist = 999f;
+            for (int dx = -maxSearchTiles; dx <= maxSearchTiles; dx++) {
+                for (int dy = -maxSearchTiles; dy <= maxSearchTiles; dy++) {
+                    Tile t = Vars.world.tile(center.x + dx, center.y + dy);
+                    if (t != null && t.floor().isLiquid) {
+                        float d = (float) Math.hypot(dx, dy);
+                        if (d < minDist) minDist = d;
+                    }
+                }
+            }
+            return minDist;
+        }
+
+        private void pushBackToWater(Unit unit) {
+            Tile center = unit.tileOn();
+            if (center == null) return;
+
+            Tile nearestWater = null;
+            float bestDst = 999999f;
+
+            for (int dx = -15; dx <= 15; dx++) {
+                for (int dy = -15; dy <= 15; dy++) {
+                    Tile t = Vars.world.tile(center.x + dx, center.y + dy);
+                    if (t != null && t.floor().isLiquid) {
+                        float dst = unit.dst2(t.worldx(), t.worldy());
                         if (dst < bestDst) {
                             bestDst = dst;
-                            best = t;
+                            nearestWater = t;
                         }
                     }
                 }
             }
-            return best;
+
+            if (nearestWater != null) {
+                float angle = unit.angleTo(nearestWater.worldx(), nearestWater.worldy());
+                unit.vel.add(Angles.trnsx(angle, 0.25f), Angles.trnsy(angle, 0.25f));
+            }
         }};
     }
 }
