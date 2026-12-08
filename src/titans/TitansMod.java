@@ -2,6 +2,7 @@ package titans;
 
 import arc.util.Log;
 import mindustry.mod.Mod;
+import titans.content.LeviathanUnit;
 import titans.content.TitansUnitTypes;
 
 public class TitansMod extends Mod {
@@ -12,7 +13,8 @@ public class TitansMod extends Mod {
 
     @Override
     public void loadContent() {
-        TitansUnitTypes.load();
-        Log.info("The Titans Mod: суперюниты успешно загружены.");
+        TitansUnitTypes.load(); // Загружает Монарха и Разлома
+        LeviathanUnit.load();   // Загружает Левиафана, дронов и тестовую артиллерию
+        Log.info("The Titans Mod: весь контент успешно загружен.");
     }
 }
