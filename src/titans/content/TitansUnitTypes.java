@@ -2,6 +2,9 @@ package titans.content;
 
 import arc.Core;
 import arc.graphics.Color;
+import arc.math.Angles;
+import arc.struct.ObjectFloatMap;
+import arc.util.Time;
 import mindustry.Vars;
 import mindustry.content.Blocks;
 import mindustry.content.Fx;
@@ -10,7 +13,6 @@ import mindustry.entities.bullet.BulletType;
 import mindustry.game.Team;
 import mindustry.gen.Call;
 import mindustry.gen.MechUnit;
-import mindustry.gen.Sounds;
 import mindustry.gen.Unit;
 import mindustry.type.UnitType;
 import mindustry.type.Weapon;
@@ -50,7 +52,6 @@ public class TitansUnitTypes {
         @Override
         public void load() {
             super.load();
-            // Берем спрайт ракеты Disrupt напрямую из атласа по имени
             region = Core.atlas.find("disrupt-missile");
         }};
 
@@ -74,7 +75,6 @@ public class TitansUnitTypes {
                 recoil = 5f;
                 shake = 3f;
                 ejectEffect = Fx.casing4;
-                shootSound = Sounds.shootAlpha;
 
                 bullet = new BulletType(0f, 0f) {{
                     shootEffect = Fx.shootBig;
@@ -86,15 +86,16 @@ public class TitansUnitTypes {
             @Override
             public void load() {
                 super.load();
-                // Берем спрайт пушки Власти напрямую из атласа
                 region = Core.atlas.find("reign-weapon");
             }});
         }
 
+        // Храним персональный таймер разрушения стен для каждого Монарха
+        private final ObjectFloatMap<Unit> breakTimers = new ObjectFloatMap<>();
+
         @Override
         public void load() {
             super.load();
-            // Берем спрайты корпуса и ног Власти напрямую из атласа
             region = Core.atlas.find("reign");
             legRegion = Core.atlas.find("reign-leg");
             baseRegion = Core.atlas.find("reign-base");
@@ -106,20 +107,51 @@ public class TitansUnitTypes {
         public void update(Unit unit) {
             super.update(unit);
 
-            float radius = unit.hitSize / 2f + 4f;
-            int minX = (int)((unit.x - radius) / Vars.tilesize);
-            int maxX = (int)((unit.x + radius) / Vars.tilesize);
-            int minY = (int)((unit.y - radius) / Vars.tilesize);
-            int maxY = (int)((unit.y + radius) / Vars.tilesize);
+            // Убираем мертвых юнитов из памяти, чтобы не забивать ОЗУ
+            if (!unit.isValid()) {
+                breakTimers.remove(unit, 0f);
+                return;
+            }
 
-            for (int x = minX; x <= maxX; x++) {
-                for (int y = minY; y <= maxY; y++) {
-                    Tile tile = Vars.world.tile(x, y);
-                    if (tile != null && tile.block() instanceof StaticWall) {
-                        Fx.breakProp.at(tile.worldx(), tile.worldy(), tile.block().size);
-                        Call.setTile(tile, Blocks.air, Team.derelict, 0);
-                    }
+            // Дистанция вплотную перед носом юнита
+            float frontDist = unit.hitSize / 2f + 3f;
+            float frontX = unit.x + Angles.trnsx(unit.rotation, frontDist);
+            float frontY = unit.y + Angles.trnsy(unit.rotation, frontDist);
+
+            // Перпендикулярный вектор (влево-вправо от носа) для ширины в 3 блока (-1, 0, +1)
+            float sideX = Angles.trnsx(unit.rotation + 90f, Vars.tilesize);
+            float sideY = Angles.trnsy(unit.rotation + 90f, Vars.tilesize);
+
+            boolean touchingWall = false;
+            for (int i = -1; i <= 1; i++) {
+                Tile tile = Vars.world.tileWorld(frontX + sideX * i, frontY + sideY * i);
+                if (tile != null && tile.block() instanceof StaticWall) {
+                    touchingWall = true;
+                    break;
                 }
+            }
+
+            if (touchingWall) {
+                // Копим таймер, пока упираемся в стену (120 тиков = 2 секунды)
+                float timer = breakTimers.get(unit, 0f) + Time.delta;
+                if (timer >= 120f) {
+                    int brokenCount = 0;
+                    for (int i = -1; i <= 1; i++) {
+                        if (brokenCount >= 3) break;
+                        Tile tile = Vars.world.tileWorld(frontX + sideX * i, frontY + sideY * i);
+                        if (tile != null && tile.block() instanceof StaticWall) {
+                            Fx.breakProp.at(tile.worldx(), tile.worldy(), tile.block().size);
+                            Call.setTile(tile, Blocks.air, Team.derelict, 0);
+                            brokenCount++;
+                        }
+                    }
+                    breakTimers.put(unit, 0f); // Сбрасываем таймер после пролома ряда
+                } else {
+                    breakTimers.put(unit, timer);
+                }
+            } else {
+                // Если стена перед носом исчезла — обнуляем таймер
+                breakTimers.put(unit, 0f);
             }
         }};
     }
